@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>fast-k - فاست كي</title>
+<link rel="manifest" href="manifest-client.json">
+<meta name="theme-color" content="#22c55e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<h1>fast-k <span>🚀</span></h1>
+<p>موتوسيكل • عربية • توصيل</p>
+</header>
+
+<div id="client" class="card">
+<h3>اطلب رحلة</h3>
+<input id="c-name" placeholder="اسمك">
+<input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم الموبايل">
+<div id="map"></div>
+<div class="map-tools">
+<button class="btn" onclick="useMyLocation()">📍 موقعي الحالي</button>
+<button class="btn ghost" onclick="clearMap()">مسح التحديد</button>
+</div>
+<p id="map-hint">اضغط على الخريطة: أول نقطة مكان الاستلام، والتانية الوجهة.</p>
+<input id="c-from" placeholder="من فين؟ مثال: مدينة نصر">
+<input id="c-to" placeholder="رايح فين؟ مثال: التجمع">
+<input id="c-km" type="number" inputmode="decimal" placeholder="المسافة بالكيلو تقريبا - مثال: 10" oninput="calcPrice()">
+<select id="c-type" onchange="calcPrice()"><option value="scooter">موتوسيكل 🛵</option><option value="car">عربية 🚗</option></select>
+<p id="price-preview" style="font-weight:800;color:#22c55e"></p>
+<button class="btn" onclick="requestRide()">اطلب الرحلة الآن 🚀</button>
+<p id="c-msg"></p>
+<h4>رحلاتي أنا بس</h4><div id="my-rides">اطلب رحلة عشان تظهر هنا</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="shared.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+let myPhone = localStorage.getItem('fastk_phone')||'';
+if(myPhone) document.getElementById('c-phone').value = myPhone;
+let myRides=[], unsubMy=null;
+function onSettings(){ calcPrice(); }
+function calcPrice(){
+  const km=Number(document.getElementById('c-km').value)||0;
+  const type=document.getElementById('c-type').value;
+  if(!km) {document.getElementById('price-preview').innerText=''; return 0;}
+  const rate = type==='scooter'?settings.scooter:settings.car;
+  const price = settings.base + (km*rate);
+  document.getElementById('price-preview').innerText=`💰 السعر: ${price} جنيه - المسافة ${km} كيلو`;
+  return price;
+}
+async function requestRide(){
+  const name=document.getElementById('c-name').value.trim(), phone=document.getElementById('c-phone').value.trim(), from=document.getElementById('c-from').value.trim(), to=document.getElementById('c-to').value.trim(), type=document.getElementById('c-type').value, km=Number(document.getElementById('c-km').value)||0;
+  if(!name||!phone||!from||!to||!km) return alert('كملي البيانات كلها + المسافة');
+  const price=calcPrice();
+  const managerCut=Math.round(price*settings.percent/100);
+  const captainEarn=price-managerCut;
+  myPhone=phone; localStorage.setItem('fastk_phone',phone); listenMine();
+  await db.collection('rides').add({name,phone,from,to,type,km,price,managerCut,captainEarn,status:'pending',createdAt:new Date(),...(pickup?{fromLat:pickup.lat,fromLng:pickup.lng}:{}),...(dest?{toLat:dest.lat,toLng:dest.lng}:{})});
+  document.getElementById('c-msg').innerText=`✅ تم استلام طلبك! السعر ${price} جنيه`;
+}
+function listenMine(){
+  if(unsubMy){unsubMy(); unsubMy=null;}
+  if(!myPhone) return;
+  unsubMy=db.collection('rides').where('phone','==',myPhone).onSnapshot(snap=>{
+    myRides=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toD(b.createdAt)-toD(a.createdAt));
+    renderMine();
+  });
+}
+function renderMine(){
+  let h='';
+  myRides.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b> - ${r.price} ج - <span class="pill">${statusLabel(r.status)}</span>${r.captainName?'<br><small>الكابتن: '+esc(r.captainName)+'</small>':''}</div>`;});
+  document.getElementById('my-rides').innerHTML=h||'لسه مفيش رحلات ليك';
+}
+listenMine();
+
+// ===== الخريطة (OpenStreetMap + Leaflet) =====
+let map=null, pickup=null, dest=null, mFrom=null, mTo=null;
+const hint=t=>{document.getElementById('map-hint').innerText=t;};
+function hav(a,b){const t=x=>x*Math.PI/180,dLa=t(b.lat-a.lat),dLo=t(b.lng-a.lng),h=Math.sin(dLa/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dLo/2)**2;return 6371*2*Math.asin(Math.sqrt(h));}
+async function updateDistance(){
+  if(!pickup||!dest) return;
+  let km=null;
+  try{
+    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${dest.lng},${dest.lat}?overview=false`);
+    const j=await r.json(); if(j.routes&&j.routes[0]) km=j.routes[0].distance/1000;
+  }catch(e){}
+  if(km==null) km=hav(pickup,dest)*1.3;
+  document.getElementById('c-km').value=Math.max(0.1,Math.round(km*10)/10);
+  calcPrice();
+  hint('تم حساب المسافة من الخريطة ✅ (تقدر تضغط تاني لتغيير الوجهة)');
+}
+async function nameOf(p,inputId,fallback){
+  const el=document.getElementById(inputId); el.value=fallback;
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=ar&lat=${p.lat}&lon=${p.lng}`);
+    const j=await r.json();
+    if(j&&j.display_name) el.value=j.display_name.split(',').slice(0,2).join('،').trim();
+  }catch(e){}
+}
+const dot=(p,color)=>L.circleMarker([p.lat,p.lng],{radius:10,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(map);
+function putPoint(p){
+  if(!map) return;
+  if(!pickup){
+    pickup=p; mFrom=dot(p,'#22c55e'); nameOf(p,'c-from','نقطة الاستلام');
+    hint('دلوقتي اضغط على الوجهة 🔴');
+  }else{
+    dest=p; if(mTo) map.removeLayer(mTo); mTo=dot(p,'#ef4444'); nameOf(p,'c-to','نقطة الوصول');
+    updateDistance();
+  }
+}
+function clearMap(){
+  if(!map) return;
+  [mFrom,mTo].forEach(m=>{if(m) map.removeLayer(m);});
+  mFrom=mTo=pickup=dest=null;
+  ['c-from','c-to','c-km'].forEach(id=>document.getElementById(id).value='');
+  calcPrice();
+  hint('اضغط على الخريطة: أول نقطة مكان الاستلام، والتانية الوجهة.');
+}
+function useMyLocation(){
+  if(!map||!navigator.geolocation) return alert('تحديد الموقع مش متاح، اضغط على الخريطة.');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const p={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    clearMap(); map.setView([p.lat,p.lng],15); putPoint(p);
+  },()=>alert('معرفناش نحدد موقعك. اسمح للمتصفح بالموقع أو اضغط على الخريطة.'),{enableHighAccuracy:true,timeout:10000});
+}
+if(typeof L!=='undefined'){
+  map=L.map('map').setView([30.0444,31.2357],11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  map.on('click',e=>putPoint({lat:e.latlng.lat,lng:e.latlng.lng}));
+}else{
+  document.getElementById('map').style.display='none';
+  hint('الخريطة مش متاحة دلوقتي، اكتب المسافة بإيدك.');
+}
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+</script>
+</body>
+</html>

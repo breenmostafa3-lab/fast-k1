@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>fast-k كابتن</title>
+<link rel="manifest" href="manifest-captain.json">
+<meta name="theme-color" content="#22c55e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<h1>fast-k <span>🚀</span></h1>
+<p>تطبيق الكابتن</p>
+</header>
+
+<div id="captain" class="card">
+<div id="cap-login">
+<h3>دخول الكابتن</h3>
+<input id="cap-phone-login" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم موبايلك اللي سجلت بيه">
+<button class="btn orange" onclick="captainLogin()">دخول</button>
+</div>
+<p id="cap-msg"></p>
+
+<div id="cap-reg" style="display:none">
+<h4>سجل كابتن جديد</h4>
+<input id="cap-name" placeholder="اسم الكابتن">
+<select id="cap-vehicle"><option value="scooter">موتوسيكل</option><option value="car">عربية</option></select>
+<input id="cap-plate" placeholder="رقم المركبة (اختياري)">
+<button class="btn orange" onclick="registerCaptain()">سجل ككابتن - مستني موافقة المديرة</button>
+</div>
+
+<div id="cap-dash" style="display:none">
+<div class="ride" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+<div><b id="cap-hello"></b><br><small id="cap-state"></small></div>
+<button id="cap-toggle" class="btn small" onclick="toggleOnline()"></button>
+</div>
+<div class="tabs sub">
+<button id="ct-rides" class="active" onclick="setCapTab('rides')">📋 الطلبات</button>
+<button id="ct-income" onclick="setCapTab('income')">💵 الدخل</button>
+<button id="ct-wallet" onclick="setCapTab('wallet')">👛 المحفظة</button>
+<button id="ct-profile" onclick="setCapTab('profile')">👤 حسابي</button>
+</div>
+<div id="cp-rides"></div>
+<div id="cp-income" style="display:none"></div>
+<div id="cp-wallet" style="display:none"></div>
+<div id="cp-profile" style="display:none"></div>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="shared.js"></script>
+<script>
+const mapLink=r=>(r.fromLat!=null&&r.toLat!=null)?`<br><a style="color:#22c55e" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${r.fromLat},${r.fromLng}&destination=${r.toLat},${r.toLng}&travelmode=driving">🗺️ افتح المسار في الخريطة</a>`:'';
+let myRidesCap=[], pendingRides=[], unsubs=[], capTab='rides';
+async function registerCaptain(){
+  const name=document.getElementById('cap-name').value.trim(), phone=document.getElementById('cap-phone-login').value.trim(), vehicle=document.getElementById('cap-vehicle').value, plate=document.getElementById('cap-plate').value.trim();
+  if(!name||!phone) return alert('اكتب اسمك ورقمك');
+  const ex=await db.collection('drivers').where('phone','==',phone).get();
+  if(!ex.empty) return alert('الرقم ده متسجل قبل كده، اضغط دخول');
+  await db.collection('drivers').add({name,phone,vehicle,plate,status:'pending',online:false,settledCut:0,createdAt:new Date()});
+  document.getElementById('cap-msg').innerText='✅ تم التسجيل! مستني موافقة المديرة';
+  document.getElementById('cap-reg').style.display='none';
+}
+async function captainLogin(){
+  const phone=document.getElementById('cap-phone-login').value.trim();
+  if(!phone) return alert('اكتب رقم موبايلك');
+  const msg=document.getElementById('cap-msg'), reg=document.getElementById('cap-reg');
+  reg.style.display='none';
+  const snap=await db.collection('drivers').where('phone','==',phone).get();
+  if(snap.empty){msg.innerText='❌ مش متسجل، سجل تحت الأول'; reg.style.display='block'; return;}
+  const d=snap.docs[0], data=d.data();
+  if(data.status==='pending'){msg.innerText='⏳ لسه مستني موافقة المديرة'; return;}
+  if(data.status!=='approved'){msg.innerText='⛔ حسابك مش مفعّل، كلمي المديرة'; return;}
+  localStorage.setItem('fastk_cap_phone',phone);
+  msg.innerText='';
+  startCaptain(d.id,phone);
+}
+function stopListeners(){unsubs.forEach(f=>f()); unsubs=[];}
+function startCaptain(id,phone){
+  stopListeners();
+  const byTime=(a,b)=>toD(b.acceptedAt||b.createdAt)-toD(a.acceptedAt||a.createdAt);
+  unsubs.push(db.collection('drivers').doc(id).onSnapshot(doc=>{
+    if(!doc.exists||doc.data().status!=='approved'){logoutCaptain(true); document.getElementById('cap-msg').innerText='⛔ حسابك مش مفعّل دلوقتي، كلمي المديرة'; return;}
+    captainData={id:doc.id,...doc.data()}; renderCapAll();
+  }));
+  unsubs.push(db.collection('rides').where('captainPhone','==',phone).onSnapshot(snap=>{
+    myRidesCap=snap.docs.map(d=>({id:d.id,...d.data()})).sort(byTime); renderCapAll();
+  }));
+  unsubs.push(db.collection('rides').where('status','==','pending').onSnapshot(snap=>{
+    pendingRides=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toD(b.createdAt)-toD(a.createdAt)); renderCapAll();
+  }));
+  document.getElementById('cap-login').style.display='none';
+  document.getElementById('cap-dash').style.display='block';
+  setCapTab(capTab);
+}
+async function logoutCaptain(silent){
+  stopListeners();
+  if(captainData&&!silent){try{await db.collection('drivers').doc(captainData.id).update({online:false});}catch(e){}}
+  captainData=null; myRidesCap=[]; pendingRides=[];
+  localStorage.removeItem('fastk_cap_phone');
+  document.getElementById('cap-dash').style.display='none';
+  document.getElementById('cap-login').style.display='block';
+  document.getElementById('cap-msg').innerText='';
+}
+async function toggleOnline(){
+  if(!captainData) return;
+  await db.collection('drivers').doc(captainData.id).update({online:!captainData.online});
+}
+function setCapTab(t){
+  capTab=t;
+  ['rides','income','wallet','profile'].forEach(x=>{
+    document.getElementById('cp-'+x).style.display=x===t?'block':'none';
+    document.getElementById('ct-'+x).classList.toggle('active',x===t);
+  });
+}
+function capStats(){
+  const now=new Date(), day=new Date(now.getFullYear(),now.getMonth(),now.getDate()), week=new Date(day); week.setDate(week.getDate()-6);
+  const s={today:0,week:0,total:0,nToday:0,nWeek:0,nAll:myRidesCap.length,cash:0,cut:0};
+  myRidesCap.forEach(r=>{
+    const d=toD(r.acceptedAt||r.createdAt), e=r.captainEarn||0;
+    s.total+=e; s.cash+=r.price||0; s.cut+=r.managerCut||0;
+    if(d>=week){s.week+=e; s.nWeek++;}
+    if(d>=day){s.today+=e; s.nToday++;}
+  });
+  return s;
+}
+function renderCapAll(){
+  if(!captainData) return;
+  const c=captainData, on=!!c.online, s=capStats();
+  document.getElementById('cap-hello').innerText='👋 أهلا يا كابتن '+c.name;
+  document.getElementById('cap-state').innerText=on?'🟢 متصل - بتستقبل الطلبات':'⚪ غير متصل';
+  const tg=document.getElementById('cap-toggle');
+  tg.innerText=on?'اقفل الاتصال':'ابدأ الشغل 🚀';
+  tg.className='btn small '+(on?'red':'green');
+
+  // الطلبات
+  const cur=myRidesCap.filter(r=>r.status==='accepted');
+  let h='';
+  if(cur.length){
+    h+='<h4>رحلتك الحالية</h4>';
+    cur.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b><br>${r.km} كيلو - <b>${r.price} ج</b> - هتاخد: <b>${r.captainEarn} ج</b><br><small>${esc(r.name)} - <a style="color:#22c55e" href="tel:${esc(r.phone)}">${esc(r.phone)} 📞</a></small>${mapLink(r)}<br><button class="btn green" onclick="finishRide('${r.id}')">خلّصت الرحلة 🏁</button></div>`;});
+  }
+  h+='<h4>طلبات جديدة</h4>';
+  if(!on){h+='<p>فعّل الاتصال من الزرار اللي فوق عشان تشوف الطلبات 👆</p>';}
+  else{
+    const list=pendingRides.filter(r=>r.type===c.vehicle);
+    list.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b><br><span class="pill">${vName(r.type)}</span> ${r.km} كيلو - <b>${r.price} ج</b><br><small>هتاخد انت: ${r.captainEarn} ج - المديرة: ${r.managerCut} ج</small><br><button class="btn green" onclick="acceptRide('${r.id}')">اقبل الرحلة ✅</button></div>`;});
+    if(!list.length) h+='<p>مفيش طلبات دلوقتي، استنى شوية ⏳</p>';
+  }
+  document.getElementById('cp-rides').innerHTML=h;
+
+  // الدخل
+  let i=`<div class="stat"><div><b>${money(s.today)}</b><small>النهارده (${s.nToday} رحلة)</small></div><div><b>${money(s.week)}</b><small>آخر 7 أيام (${s.nWeek})</small></div><div><b>${money(s.total)}</b><small>الإجمالي (${s.nAll})</small></div></div><h4>آخر الرحلات</h4>`;
+  myRidesCap.slice(0,10).forEach(r=>{i+=`<div class="ride">${esc(r.from)} ➜ ${esc(r.to)}<br><small>${toD(r.acceptedAt||r.createdAt).toLocaleString('ar-EG')}</small> - <b>${r.captainEarn} ج</b> - ${statusLabel(r.status)}</div>`;});
+  if(!myRidesCap.length) i+='<p>لسه معملتش رحلات</p>';
+  document.getElementById('cp-income').innerHTML=i;
+
+  // المحفظة
+  const settled=c.settledCut||0, remain=s.cut-settled;
+  document.getElementById('cp-wallet').innerHTML=`<div class="stat"><div><b>${money(s.cash)}</b><small>اللي حصّلته من العملاء</small></div><div><b>${money(s.total)}</b><small>أرباحك</small></div></div><div class="stat" style="margin-top:8px"><div><b>${money(s.cut)}</b><small>عمولة المديرة</small></div><div><b>${money(settled)}</b><small>اللي سلّمته</small></div><div><b style="color:${remain>0?'#f87171':'#22c55e'}">${money(remain)}</b><small>المتبقي عليك</small></div></div><p><small>الحساب على أساس إن العميل بيدفعلك كاش، وتسلّم للمديرة عمولتها.</small></p>`;
+
+  // حسابي
+  document.getElementById('cp-profile').innerHTML=`<div class="ride"><b>${esc(c.name)}</b><br><small>📱 ${esc(c.phone)}</small><br><small>${vName(c.vehicle)}${c.plate?' - رقم: '+esc(c.plate):''}</small><br><small>عدد رحلاتك: ${s.nAll}</small></div><button class="btn red" onclick="logoutCaptain()">تسجيل خروج</button>`;
+}
+async function acceptRide(id){
+  if(!captainData||captainData.status!=='approved') return alert('لازم تكون كابتن مقبول');
+  if(!captainData.online) return alert('فعّل الاتصال الأول');
+  const ref=db.collection('rides').doc(id);
+  try{
+    await db.runTransaction(async t=>{
+      const snap=await t.get(ref);
+      if(!snap.exists||snap.data().status!=='pending') throw new Error('taken');
+      t.update(ref,{status:'accepted',captainPhone:captainData.phone,captainName:captainData.name,acceptedAt:new Date()});
+    });
+    alert('تم قبول الرحلة!');
+  }catch(e){alert('الرحلة دي اتاخدت من كابتن تاني أو اتمسحت');}
+}
+async function finishRide(id){
+  if(confirm('الرحلة خلصت؟')) await db.collection('rides').doc(id).update({status:'done',doneAt:new Date()});
+}
+const savedCap=localStorage.getItem('fastk_cap_phone'); if(savedCap){document.getElementById('cap-phone-login').value=savedCap; captainLogin();}
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+</script>
+</body>
+</html>

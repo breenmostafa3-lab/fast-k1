@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>fast-k - المديرة</title>
+<link rel="manifest" href="manifest-admin.json">
+<meta name="theme-color" content="#22c55e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<h1>fast-k <span>🚀</span></h1>
+<p>لوحة المديرة</p>
+</header>
+
+<div id="gate" class="card">
+<h3>لوحة المديرة 🔒</h3>
+<p><small>اكتبي الباسورد عشان تفتحي اللوحة.</small></p>
+<button class="btn" onclick="askAdmin()">دخول</button>
+</div>
+
+<div id="admin" class="card" style="display:none">
+<h3>لوحة المديرة 🔒 - fast-k</h3>
+<div class="stat">
+<div><b id="st-rides">0</b><small>عدد الرحلات</small></div>
+<div><b id="st-total">0 ج</b><small>إجمالي الفلوس</small></div>
+<div><b id="st-mine">0 ج</b><small>نسبتك انتي 💰</small></div>
+<div><b id="st-cap">0 ج</b><small>للكباتن</small></div>
+</div>
+
+<h4>⚙️ تحكمي في كل حاجة من هنا</h4>
+<label>سعر كيلو الموتوسيكل (جنيه)</label><input id="set-scooter" type="number">
+<label>سعر كيلو العربية (جنيه)</label><input id="set-car" type="number">
+<label>نسبتك انتي % من كل رحلة</label><input id="set-percent" type="number" placeholder="مثال: 20">
+<label>بداية الرحلة - فتح العداد (جنيه)</label><input id="set-base" type="number">
+<button class="btn green" onclick="saveSettings()">حفظ الأسعار والنسبة ✅</button>
+
+<h4>🔑 غيري الباسورد بتاعك</h4>
+<input id="new-pass" placeholder="الباسورد الجديد">
+<button class="btn" onclick="changePass()">تغيير الباسورد</button>
+
+<h4>كباتن مستنيين موافقة</h4><div id="pending-captains"></div>
+<h4>كل الكباتن</h4><div id="all-captains"></div>
+<h4>كل الرحلات</h4><div id="admin-rides"></div>
+<button class="btn red" onclick="adminLogout()">قفل لوحة المديرة 🔒</button>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="shared.js"></script>
+<script>
+let allRides=[], allDrivers=[], isAdmin=false, gateAsked=false, started=false;
+function onSettings(){
+  document.getElementById('set-scooter').value=settings.scooter;
+  document.getElementById('set-car').value=settings.car;
+  document.getElementById('set-percent').value=settings.percent;
+  document.getElementById('set-base').value=settings.base;
+  if(!gateAsked){gateAsked=true; askAdmin();}
+}
+function showAdmin(on){
+  document.getElementById('admin').style.display=on?'block':'none';
+  document.getElementById('gate').style.display=on?'none':'block';
+}
+function askAdmin(){
+  const p=prompt('اكتبي باسورد المديرة:');
+  if(p===settings.pass){isAdmin=true; showAdmin(true); startAdmin();}
+  else if(p!==null) alert('الباسورد غلط!');
+}
+function adminLogout(){isAdmin=false; showAdmin(false); alert('تم قفل لوحة المديرة');}
+async function saveSettings(){
+  settings.scooter=Number(document.getElementById('set-scooter').value)||7;
+  settings.car=Number(document.getElementById('set-car').value)||10;
+  settings.percent=Number(document.getElementById('set-percent').value)||20;
+  settings.base=Number(document.getElementById('set-base').value)||10;
+  await db.collection('settings').doc('config').set(settings);
+  alert('✅ اتحفظ! الأسعار والنسبة اتطبقت على كل الرحلات الجديدة');
+}
+async function changePass(){
+  const np=document.getElementById('new-pass').value.trim();
+  if(!np) return alert('اكتبي باسورد جديد');
+  settings.pass=np;
+  await db.collection('settings').doc('config').set(settings);
+  document.getElementById('new-pass').value='';
+  alert('✅ الباسورد اتغير! الباسورد الجديد هو: '+np);
+}
+function owedBy(phone){return allRides.filter(r=>r.captainPhone===phone).reduce((s,r)=>s+(r.managerCut||0),0);}
+function renderRides(){
+  let adminHtml='', total=0, mine=0, capTotal=0;
+  allRides.forEach(r=>{
+    total+=r.price||0; mine+=r.managerCut||0; capTotal+=r.captainEarn||0;
+    adminHtml+=`<div class="ride">${esc(r.from)} ➜ ${esc(r.to)} - ${r.price} ج - ليكي: ${r.managerCut} ج - للكابتن: ${r.captainEarn} ج - ${esc(r.status)} - ${esc(r.name)}<br><button class="btn red small" onclick="deleteRide('${r.id}')">مسح 🗑️</button></div>`;
+  });
+  document.getElementById('admin-rides').innerHTML=adminHtml||'مفيش رحلات';
+  document.getElementById('st-rides').innerText=allRides.length;
+  document.getElementById('st-total').innerText=total+' ج';
+  document.getElementById('st-mine').innerText=mine+' ج';
+  document.getElementById('st-cap').innerText=capTotal+' ج';
+}
+function renderDrivers(){
+  let pend='', all='';
+  allDrivers.forEach(c=>{
+    const owed=owedBy(c.phone)-(c.settledCut||0);
+    const btns = c.status==='pending'
+      ? `<button class="btn green small" onclick="approveCaptain('${c.id}')">قبول ✅</button> <button class="btn red small" onclick="rejectCaptain('${c.id}')">رفض ❌</button>`
+      : `<button class="btn red small" onclick="rejectCaptain('${c.id}')">حظر / رفض ❌</button> <button class="btn red small" onclick="deleteCaptain('${c.id}')">مسح 🗑️</button>`;
+    const wallet = c.status==='approved' ? `<br>${c.online?'🟢 متصل':'⚪ غير متصل'} - عليه للمديرة: <b>${money(owed)}</b> ${owed>0?`<button class="btn green small" onclick="settleCaptain('${c.id}')">استلمت العمولة 💵</button>`:''}` : '';
+    const row=`<div class="ride">${esc(c.name)} - ${esc(c.phone)} - ${vName(c.vehicle)}${c.plate?' - '+esc(c.plate):''} - <b>${esc(c.status)}</b>${wallet}<br>${btns}</div>`;
+    if(c.status==='pending') pend+=row;
+    all+=row;
+  });
+  document.getElementById('pending-captains').innerHTML=pend||'مفيش كباتن مستنيين';
+  document.getElementById('all-captains').innerHTML=all||'مفيش كباتن';
+}
+function startAdmin(){
+  if(started) return; started=true;
+db.collection('rides').orderBy('createdAt','desc').onSnapshot(snap=>{
+  allRides=snap.docs.map(d=>({id:d.id,...d.data()})); renderRides(); renderDrivers();
+});
+db.collection('drivers').orderBy('createdAt','desc').onSnapshot(snap=>{
+  allDrivers=snap.docs.map(d=>({id:d.id,...d.data()})); renderDrivers();
+});
+}
+async function settleCaptain(id){
+  const d=allDrivers.find(x=>x.id===id); if(!d) return;
+  const owed=owedBy(d.phone), remain=owed-(d.settledCut||0);
+  if(remain<=0) return alert('مفيش عمولة متبقية');
+  if(confirm('استلمتي '+remain+' ج من '+d.name+'؟')) await db.collection('drivers').doc(id).update({settledCut:owed});
+}
+async function approveCaptain(id){ await db.collection('drivers').doc(id).update({status:'approved'}); alert('تم قبول الكابتن ✅'); }
+async function rejectCaptain(id){ await db.collection('drivers').doc(id).update({status:'rejected'}); alert('تم رفض الكابتن ❌'); }
+async function deleteCaptain(id){ if(confirm('تمسحي الكابتن ده خالص؟')) await db.collection('drivers').doc(id).delete(); }
+async function deleteRide(id){ if(confirm('تمسحي الرحلة دي؟')) await db.collection('rides').doc(id).delete(); }
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+</script>
+</body>
+</html>
