@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,17 +22,66 @@
 <div id="captain" class="card">
 <div id="cap-login">
 <h3>دخول الكابتن</h3>
-<input id="cap-phone-login" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم موبايلك اللي سجلت بيه">
+<input id="cap-phone-login" type="tel" inputmode="tel" autocomplete="username" placeholder="رقم الموبايل">
+<input id="cap-pass-login" type="password" autocomplete="current-password" placeholder="كلمة المرور">
 <button class="btn orange" onclick="captainLogin()">دخول</button>
+<button class="btn ghost" onclick="showReg()">ما عنديش حساب؟ سجّل ككابتن جديد</button>
+</div>
+<div id="cap-selfie" style="display:none">
+<h3>📸 صورة تأكيد الدخول</h3>
+<p><small>صوّر نفسك دلوقتي بالكاميرا الأمامية عشان تدخل.</small></p>
+<input id="selfie-input" type="file" accept="image/*" capture="user">
+<button id="selfie-btn" class="btn" onclick="submitSelfie()">تأكيد ودخول</button>
+<button class="btn ghost" onclick="cancelSelfie()">رجوع</button>
 </div>
 <p id="cap-msg"></p>
 
 <div id="cap-reg" style="display:none">
-<h4>سجل كابتن جديد</h4>
-<input id="cap-name" placeholder="اسم الكابتن">
+<h3>تسجيل كابتن جديد</h3>
+<p id="reg-step-title"></p>
+
+<div id="reg-s1">
+<h4>إنشاء الحساب</h4>
+<input id="reg-phone" type="tel" inputmode="tel" autocomplete="username" placeholder="رقم الموبايل (مثال: 01012345678)">
+<input id="reg-pass" type="password" autocomplete="new-password" maxlength="16" placeholder="كلمة المرور (من 6 إلى 16)">
+<label><input id="reg-show" class="chk" type="checkbox" onchange="document.getElementById('reg-pass').type=this.checked?'text':'password'">إظهار كلمة المرور</label>
+<p><small>لازم تجمع نوعين على الأقل من: أرقام، حروف، رموز.</small></p>
+</div>
+
+<div id="reg-s2" style="display:none">
+<h4>بياناتك</h4>
+<input id="reg-first" placeholder="الاسم الأول (بالعربي)">
+<input id="reg-family" placeholder="اسم العائلة (بالعربي)">
+<input id="reg-nid" inputmode="numeric" maxlength="14" placeholder="رقم البطاقة (14 رقم)">
+<input id="reg-city" placeholder="المدينة">
+<label>نوع المركبة</label>
 <select id="cap-vehicle"><option value="scooter">موتوسيكل</option><option value="car">عربية</option></select>
 <input id="cap-plate" placeholder="رقم المركبة (اختياري)">
-<button class="btn orange" onclick="registerCaptain()">سجل ككابتن - مستني موافقة المديرة</button>
+</div>
+
+<div id="reg-s3" style="display:none">
+<h4>الوثائق المطلوبة <span id="reg-count">0 / 7</span></h4>
+<div class="bar"><div id="reg-bar"></div></div>
+<p><small>كل صورة لازم تكون واضحة وكاملة، من الأصل مش صورة لصورة أو لشاشة، ومن غير فلاتر.</small></p>
+<div class="docrow"><b>📇 البطاقة - الوجه الأمامي</b><input id="doc-idf" type="file" accept="image/*"></div>
+<div class="docrow"><b>📇 البطاقة - الوجه الخلفي</b><input id="doc-idb" type="file" accept="image/*"></div>
+<div class="docrow"><b>🪪 رخصة القيادة - الوجه الأمامي</b><small>لازم تكون سارية</small><input id="doc-licf" type="file" accept="image/*"></div>
+<div class="docrow"><b>🪪 رخصة القيادة - الوجه الخلفي</b><input id="doc-licb" type="file" accept="image/*"></div>
+<div class="docrow"><b>🛵 صورة المركبة</b><small>تظهر فيها المركبة واللوحة بوضوح</small><input id="doc-vehicle" type="file" accept="image/*"></div>
+<div class="docrow"><b>📄 الفيش والتشبيه</b><small>صورة الأصل، مش صورة ضوئية منها</small><input id="doc-record" type="file" accept="image/*"></div>
+<div class="docrow"><b>🙂 الصورة الشخصية</b><small>الوجه للأمام، العين مفتوحة، من غير نضارة شمسية أو كاب، ومن غير ظلال على الوجه</small><input id="doc-face" type="file" accept="image/*" capture="user"></div>
+</div>
+
+<div id="reg-s4" style="display:none">
+<h4>إقرار وتعهد</h4>
+<div class="pledge">أقر وأتعهد بأن كل البيانات والمستندات اللي رفعتها صحيحة وأصلية وبتخصني، وأوافق إن المديرة تراجعها وتتحقق منها. وأي بيانات أو مستندات غير صحيحة أو مزوّرة هتؤدي لإيقاف حسابي.</div>
+<label><input id="reg-agree" class="chk" type="checkbox">لقد قرأت ووافقت على الإقرار والتعهد أعلاه</label>
+</div>
+
+<div style="display:flex;gap:8px">
+<button class="btn ghost" onclick="regBack()">رجوع</button>
+<button id="reg-next" class="btn orange" onclick="regNext()">التالي</button>
+</div>
 </div>
 
 <div id="cap-dash" style="display:none">
@@ -45,6 +95,10 @@
 <button id="ct-wallet" onclick="setCapTab('wallet')">👛 المحفظة</button>
 <button id="ct-profile" onclick="setCapTab('profile')">👤 حسابي</button>
 </div>
+<div id="cap-map-wrap" style="display:none">
+<div id="cap-map"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><small>🔵 موقعك &nbsp; 🟠 طلب جديد &nbsp; 🟢 الاستلام &nbsp; 🔴 الوجهة</small><button class="btn small ghost" onclick="centerMe()">📍 موقعي</button></div>
+</div>
 <div id="cp-rides"></div>
 <div id="cp-income" style="display:none"></div>
 <div id="cp-wallet" style="display:none"></div>
@@ -55,44 +109,200 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="shared.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 const mapLink=r=>(r.fromLat!=null&&r.toLat!=null)?`<br><a style="color:#22c55e" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${r.fromLat},${r.fromLng}&destination=${r.toLat},${r.toLng}&travelmode=driving">🗺️ افتح المسار في الخريطة</a>`:'';
 let myRidesCap=[], pendingRides=[], unsubs=[], capTab='rides';
-async function registerCaptain(){
-  const name=document.getElementById('cap-name').value.trim(), phone=document.getElementById('cap-phone-login').value.trim(), vehicle=document.getElementById('cap-vehicle').value, plate=document.getElementById('cap-plate').value.trim();
-  if(!name||!phone) return alert('اكتب اسمك ورقمك');
-  const ex=await db.collection('drivers').where('phone','==',phone).get();
-  if(!ex.empty) return alert('الرقم ده متسجل قبل كده، اضغط دخول');
-  await db.collection('drivers').add({name,phone,vehicle,plate,status:'pending',online:false,settledCut:0,createdAt:new Date()});
-  document.getElementById('cap-msg').innerText='✅ تم التسجيل! مستني موافقة المديرة';
-  document.getElementById('cap-reg').style.display='none';
+// ===== تنبيه الطلبات الجديدة (صوت + هزّة + شريط) =====
+let audioCtx=null, firstPending=true;
+function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume();}catch(e){}}
+document.addEventListener('click',unlockAudio); document.addEventListener('touchstart',unlockAudio);
+function beep(t,f,dur){const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.6,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur+0.02);}
+function showToast(html){let el=document.getElementById('toast'); if(!el){el=document.createElement('div'); el.id='toast'; el.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:50;background:#22c55e;color:#04130a;font-weight:800;padding:14px;border-radius:14px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)'; document.body.appendChild(el);} el.innerHTML=html; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>{el.style.display='none';},6000);}
+function alertNewRide(r){
+  try{if(navigator.vibrate) navigator.vibrate([400,150,400,150,400]);}catch(e){}
+  try{unlockAudio(); if(audioCtx){const t=audioCtx.currentTime; beep(t,880,.25); beep(t+.35,1100,.25); beep(t+.7,880,.25); beep(t+1.05,1100,.4);}}catch(e){}
+  showToast('🔔 طلب جديد: '+esc(r.from)+' ➜ '+esc(r.to)+' - '+r.price+' ج');
+}
+function testAlert(){alertNewRide({from:'مكان تجريبي',to:'وجهة تجريبية',price:50});}
+function compressImage(file,maxW,q,maxLen){
+  return new Promise((res,rej)=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const k=Math.min(1,maxW/Math.max(img.width,img.height)), w=Math.round(img.width*k), h=Math.round(img.height*k);
+      const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h);
+      let out=c.toDataURL('image/jpeg',q);
+      while(out.length>maxLen&&q>0.3){q-=0.1; out=c.toDataURL('image/jpeg',q);}
+      URL.revokeObjectURL(url);
+      out.length>maxLen?rej(new Error('big')):res(out);
+    };
+    img.onerror=()=>rej(new Error('bad'));
+    img.src=url;
+  });
+}
+let regBusy=false, pendingLogin=null, regStep=1, resumed=false;
+const REG_DOCS={idFront:'doc-idf',idBack:'doc-idb',licFront:'doc-licf',licBack:'doc-licb',vehicle:'doc-vehicle',record:'doc-record',face:'doc-face'};
+const $=id=>document.getElementById(id);
+function normPhone(p){
+  p=(p||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
+  if(p.startsWith('20')&&p.length===12) p='0'+p.slice(2);
+  else if(p.length===10&&p.startsWith('1')) p='0'+p;
+  return p;
+}
+const validPhone=p=>/^01[0125]\d{8}$/.test(p);
+const capEmail=p=>p+'@captain.fastk.app';
+function passOk(pw){
+  if(pw.length<6||pw.length>16) return false;
+  const kinds=[/\d/.test(pw),/[A-Za-z\u0600-\u06FF]/.test(pw),/[^A-Za-z0-9\u0600-\u06FF]/.test(pw)].filter(Boolean).length;
+  return kinds>=2;
+}
+function authMsg(e){
+  const c=e&&e.code;
+  if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email'].includes(c)) return '❌ رقم الموبايل أو كلمة المرور غلط. لو حسابك قديم سجّل من جديد.';
+  if(c==='auth/too-many-requests') return '⛔ محاولات كتير، استنى شوية وجرّب تاني.';
+  if(c==='auth/operation-not-allowed') return '❌ تسجيل الحسابات مش متفعّل لسه (Email/Password في Firebase).';
+  if(c==='auth/network-request-failed') return '❌ مفيش نت، جرّب تاني.';
+  return '❌ حصل خطأ ('+(c||'غير معروف')+')';
+}
+function showReg(){$('cap-login').style.display='none'; $('cap-msg').innerText=''; $('cap-reg').style.display='block'; regGo(1);}
+function hideReg(){$('cap-reg').style.display='none'; $('cap-login').style.display='block'; $('cap-msg').innerText='';}
+function regGo(n){
+  regStep=n;
+  for(let i=1;i<=4;i++) $('reg-s'+i).style.display=i===n?'block':'none';
+  $('reg-step-title').innerHTML='<small>الخطوة '+n+' من 4</small>';
+  $('reg-next').innerText=n===4?'إرسال الطلب ✅':'التالي';
+  window.scrollTo(0,0);
+}
+function regBack(){ if(regBusy) return; regStep===1?hideReg():regGo(regStep-1); }
+function regCount(){
+  let n=0; for(const k in REG_DOCS) if($(REG_DOCS[k]).files[0]) n++;
+  $('reg-count').innerText=n+' / 7'; $('reg-bar').style.width=(n/7*100)+'%';
+  return n;
+}
+document.querySelectorAll('#reg-s3 input[type=file]').forEach(i=>i.addEventListener('change',regCount));
+function regNext(){
+  if(regBusy) return;
+  if(regStep===1){
+    if(!validPhone(normPhone($('reg-phone').value))) return alert('اكتب رقم موبايل مصري صحيح، مثال: 01012345678');
+    if(!passOk($('reg-pass').value)) return alert('كلمة المرور من 6 إلى 16 حرف، ولازم تجمع نوعين على الأقل من: أرقام، حروف، رموز');
+  }else if(regStep===2){
+    if(!$('reg-first').value.trim()||!$('reg-family').value.trim()) return alert('اكتب الاسم الأول واسم العائلة');
+    if(!/^\d{14}$/.test($('reg-nid').value.trim())) return alert('رقم البطاقة لازم يكون 14 رقم');
+    if(!$('reg-city').value.trim()) return alert('اكتب المدينة');
+  }else if(regStep===3){
+    if(regCount()<7) return alert('لازم ترفع كل الوثائق السبعة');
+  }else{
+    return submitRegistration();
+  }
+  regGo(regStep+1);
+}
+async function submitRegistration(){
+  if(regBusy) return;
+  if(!$('reg-agree').checked) return alert('لازم توافق على الإقرار والتعهد');
+  const phone=normPhone($('reg-phone').value), pw=$('reg-pass').value;
+  const first=$('reg-first').value.trim(), family=$('reg-family').value.trim(), nationalId=$('reg-nid').value.trim(), city=$('reg-city').value.trim(), vehicle=$('cap-vehicle').value, plate=$('cap-plate').value.trim();
+  const msg=$('cap-msg'), btn=$('reg-next');
+  regBusy=true; btn.disabled=true; msg.innerText='⏳ جاري تجهيز الصور...';
+  let cred=null, ref=null;
+  try{
+    const ex=await db.collection('drivers').where('phone','==',phone).get();
+    if(!ex.empty){msg.innerText='❌ الرقم ده متسجل قبل كده، ارجع واضغط دخول'; return;}
+    const imgs={};
+    for(const k in REG_DOCS) imgs[k]=await compressImage($(REG_DOCS[k]).files[0],1000,.6,180000);
+    msg.innerText='⏳ جاري إنشاء الحساب...';
+    try{ cred=await firebase.auth().createUserWithEmailAndPassword(capEmail(phone),pw); }
+    catch(e){
+      if(e.code==='auth/email-already-in-use'){
+        try{ cred=await firebase.auth().signInWithEmailAndPassword(capEmail(phone),pw); }
+        catch(x){ msg.innerText='❌ الرقم ده كان مسجل قبل كده بكلمة مرور تانية، كلّم المديرة'; return; }
+      }else throw e;
+    }
+    const uid=cred.user.uid;
+    ref=await db.collection('drivers').add({name:first+' '+family,firstName:first,familyName:family,nationalId,city,phone,vehicle,plate,uid,status:'pending',online:false,settledCut:0,agreedAt:new Date(),createdAt:new Date()});
+    const batch=db.batch();
+    for(const k in imgs) batch.set(db.collection('driver_files').doc(ref.id+'_'+k),{driverId:ref.id,key:k,img:imgs[k],uid,createdAt:new Date()});
+    await batch.commit();
+    $('cap-reg').style.display='none';
+    $('cap-login').style.display='block';
+    $('cap-phone-login').value=phone;
+    msg.innerText='✅ تم إرسال طلبك! مستني موافقة المديرة، وبعدها تدخل بالرقم وكلمة المرور.';
+    try{await firebase.auth().signOut();}catch(e){}
+    cred=null;
+  }catch(e){
+    console.error(e);
+    if(ref){try{await ref.delete();}catch(x){}}
+    if(cred){try{await cred.user.delete();}catch(x){}}
+    msg.innerText=(e&&e.code)?authMsg(e):'❌ حصل خطأ في رفع الصور، جرّب تاني بنت أحسن';
+  }finally{regBusy=false; btn.disabled=false;}
+}
+function showSelfie(){
+  document.getElementById('cap-login').style.display='none';
+  document.getElementById('cap-selfie').style.display='block';
+  document.getElementById('selfie-input').value='';
+}
+function cancelSelfie(){
+  pendingLogin=null;
+  document.getElementById('cap-selfie').style.display='none';
+  document.getElementById('cap-login').style.display='block';
+}
+async function submitSelfie(){
+  const f=document.getElementById('selfie-input').files[0];
+  if(!f) return alert('صوّر نفسك الأول 📸');
+  if(!pendingLogin) return;
+  const btn=document.getElementById('selfie-btn'); btn.disabled=true; btn.innerText='⏳ جاري الرفع...';
+  try{
+    const img=await compressImage(f,480,.6,80000);
+    await db.collection('driver_selfies').add({driverId:pendingLogin.id,phone:pendingLogin.phone,img,createdAt:new Date()});
+  }catch(e){btn.disabled=false; btn.innerText='تأكيد ودخول'; return alert('حصل خطأ في رفع الصورة، جرّب تاني');}
+  btn.disabled=false; btn.innerText='تأكيد ودخول';
+  localStorage.setItem('fastk_cap_phone',pendingLogin.phone);
+  document.getElementById('cap-selfie').style.display='none';
+  startCaptain(pendingLogin.id,pendingLogin.phone);
+  pendingLogin=null;
 }
 async function captainLogin(){
-  const phone=document.getElementById('cap-phone-login').value.trim();
-  if(!phone) return alert('اكتب رقم موبايلك');
-  const msg=document.getElementById('cap-msg'), reg=document.getElementById('cap-reg');
-  reg.style.display='none';
+  const phone=normPhone($('cap-phone-login').value), pw=$('cap-pass-login').value;
+  if(!phone||!pw) return alert('اكتب رقم موبايلك وكلمة المرور');
+  const msg=$('cap-msg'); msg.innerText='⏳ جاري الدخول...';
+  resumed=true;
+  try{ await firebase.auth().signInWithEmailAndPassword(capEmail(phone),pw); }
+  catch(e){ msg.innerText=authMsg(e); return; }
+  await proceedLogin(phone);
+}
+async function proceedLogin(phone){
+  const msg=$('cap-msg');
   const snap=await db.collection('drivers').where('phone','==',phone).get();
-  if(snap.empty){msg.innerText='❌ مش متسجل، سجل تحت الأول'; reg.style.display='block'; return;}
+  if(snap.empty){msg.innerText='❌ مفيش طلب تسجيل بالرقم ده، سجّل الأول'; return;}
   const d=snap.docs[0], data=d.data();
   if(data.status==='pending'){msg.innerText='⏳ لسه مستني موافقة المديرة'; return;}
-  if(data.status!=='approved'){msg.innerText='⛔ حسابك مش مفعّل، كلمي المديرة'; return;}
-  localStorage.setItem('fastk_cap_phone',phone);
+  if(data.status!=='approved'){msg.innerText='⛔ حسابك مش مفعّل، كلّم المديرة'; return;}
   msg.innerText='';
-  startCaptain(d.id,phone);
+  pendingLogin={id:d.id,phone};
+  showSelfie();
 }
+firebase.auth().onAuthStateChanged(u=>{
+  if(resumed||regBusy||!u||u.isAnonymous||!u.email||!u.email.endsWith('@captain.fastk.app')) return;
+  resumed=true; proceedLogin(u.email.split('@')[0]);
+});
 function stopListeners(){unsubs.forEach(f=>f()); unsubs=[];}
 function startCaptain(id,phone){
-  stopListeners();
+  stopListeners(); firstPending=true;
   const byTime=(a,b)=>toD(b.acceptedAt||b.createdAt)-toD(a.acceptedAt||a.createdAt);
   unsubs.push(db.collection('drivers').doc(id).onSnapshot(doc=>{
     if(!doc.exists||doc.data().status!=='approved'){logoutCaptain(true); document.getElementById('cap-msg').innerText='⛔ حسابك مش مفعّل دلوقتي، كلمي المديرة'; return;}
     captainData={id:doc.id,...doc.data()}; renderCapAll();
   }));
   unsubs.push(db.collection('rides').where('captainPhone','==',phone).onSnapshot(snap=>{
+    snap.docChanges().forEach(ch=>{
+      if(ch.type==='modified'){const r=ch.doc.data(); if(r.status==='cancelled'&&r.cancelledBy==='client') showToast('❌ العميل لغى الرحلة'+(r.cancelFee>0?' - ليك رسوم إلغاء '+r.cancelFee+' ج':''));}
+    });
     myRidesCap=snap.docs.map(d=>({id:d.id,...d.data()})).sort(byTime); renderCapAll();
   }));
   unsubs.push(db.collection('rides').where('status','==','pending').onSnapshot(snap=>{
+    if(!firstPending&&captainData&&captainData.online){
+      snap.docChanges().forEach(ch=>{if(ch.type==='added'){const r={id:ch.doc.id,...ch.doc.data()}; if(r.type===captainData.vehicle&&!(r.declinedBy||[]).includes(captainData.phone)) alertNewRide(r);}});
+    }
+    firstPending=false;
     pendingRides=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toD(b.createdAt)-toD(a.createdAt)); renderCapAll();
   }));
   document.getElementById('cap-login').style.display='none';
@@ -104,6 +314,8 @@ async function logoutCaptain(silent){
   if(captainData&&!silent){try{await db.collection('drivers').doc(captainData.id).update({online:false});}catch(e){}}
   captainData=null; myRidesCap=[]; pendingRides=[];
   localStorage.removeItem('fastk_cap_phone');
+  try{await firebase.auth().signOut();}catch(e){}
+  stopGeo(); $('cap-map-wrap').style.display='none';
   document.getElementById('cap-dash').style.display='none';
   document.getElementById('cap-login').style.display='block';
   document.getElementById('cap-msg').innerText='';
@@ -112,17 +324,81 @@ async function toggleOnline(){
   if(!captainData) return;
   await db.collection('drivers').doc(captainData.id).update({online:!captainData.online});
 }
+// ===== خريطة الكابتن =====
+let cmap=null, cLayer=null, meMarker=null, myPos=null, geoWatch=null, mapFitKey='';
+const havKm=(a,b)=>{const t=x=>x*Math.PI/180,dLa=t(b.lat-a.lat),dLo=t(b.lng-a.lng),h=Math.sin(dLa/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dLo/2)**2;return 6371*2*Math.asin(Math.sqrt(h));};
+function ensureCapMap(){
+  if(cmap) return true;
+  if(typeof L==='undefined') return false;
+  cmap=L.map('cap-map').setView([30.0444,31.2357],11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(cmap);
+  cLayer=L.layerGroup().addTo(cmap);
+  return true;
+}
+function placeMe(){
+  if(!cmap||!myPos) return;
+  if(meMarker) meMarker.setLatLng([myPos.lat,myPos.lng]);
+  else meMarker=L.circleMarker([myPos.lat,myPos.lng],{radius:9,color:'#fff',weight:3,fillColor:'#3b82f6',fillOpacity:1}).addTo(cmap);
+}
+function startGeo(){
+  if(geoWatch!==null||!navigator.geolocation) return;
+  geoWatch=navigator.geolocation.watchPosition(p=>{myPos={lat:p.coords.latitude,lng:p.coords.longitude}; placeMe();},()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+}
+function stopGeo(){ if(geoWatch!==null){navigator.geolocation.clearWatch(geoWatch); geoWatch=null;} }
+function centerMe(){ if(!cmap) return; if(!myPos) return alert('لسه بنحدد موقعك، اتأكد إن الموقع مسموح وإنك متصل'); cmap.setView([myPos.lat,myPos.lng],15); }
+function refreshCapMap(){
+  const wrap=$('cap-map-wrap');
+  if(!captainData){wrap.style.display='none'; return;}
+  const on=!!captainData.online;
+  const cur=myRidesCap.filter(r=>r.status==='accepted');
+  const list=(on&&!debtInfo().blocked)?pendingRides.filter(r=>r.type===captainData.vehicle&&!(r.declinedBy||[]).includes(captainData.phone)):[];
+  if(on) startGeo(); else stopGeo();
+  const show=capTab==='rides'&&typeof L!=='undefined'&&(cur.length||list.length);
+  wrap.style.display=show?'block':'none';
+  if(!show||!ensureCapMap()) return;
+  setTimeout(()=>cmap.invalidateSize(),50);
+  cLayer.clearLayers(); placeMe();
+  const pts=[];
+  const dot=(lat,lng,color,html)=>{const m=L.circleMarker([lat,lng],{radius:10,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(cLayer); if(html) m.bindPopup(html); pts.push([lat,lng]);};
+  cur.forEach(r=>{
+    if(r.fromLat!=null) dot(r.fromLat,r.fromLng,'#22c55e','الاستلام: '+esc(r.from));
+    if(r.toLat!=null){
+      dot(r.toLat,r.toLng,'#ef4444','الوجهة: '+esc(r.to));
+      if(r.fromLat!=null) L.polyline([[r.fromLat,r.fromLng],[r.toLat,r.toLng]],{color:'#22c55e',weight:3,dashArray:'6 8'}).addTo(cLayer);
+    }
+  });
+  list.forEach(r=>{
+    if(r.fromLat==null) return;
+    const d=myPos?' - بعيد عنك '+havKm(myPos,{lat:r.fromLat,lng:r.fromLng}).toFixed(1)+' كم':'';
+    dot(r.fromLat,r.fromLng,'#f59e0b','<b>'+esc(r.from)+' ➜ '+esc(r.to)+'</b><br>'+r.km+' كيلو - '+r.price+' ج'+d+'<br><button class="btn small" onclick="acceptRide(\''+r.id+'\')">اقبل الرحلة ✅</button>');
+  });
+  const key=cur.map(r=>r.id).join()+'|'+list.map(r=>r.id).join();
+  if(key!==mapFitKey){
+    mapFitKey=key;
+    if(myPos) pts.push([myPos.lat,myPos.lng]);
+    if(pts.length) cmap.fitBounds(pts,{padding:[30,30],maxZoom:16});
+  }
+}
 function setCapTab(t){
   capTab=t;
   ['rides','income','wallet','profile'].forEach(x=>{
     document.getElementById('cp-'+x).style.display=x===t?'block':'none';
     document.getElementById('ct-'+x).classList.toggle('active',x===t);
   });
+  try{refreshCapMap();}catch(e){console.error(e);}
 }
+function debtInfo(){
+  const remain=capStats().cut+((captainData&&captainData.penalties)||0)-((captainData&&captainData.settledCut)||0), lim=Number(settings.debtLimit)||0;
+  return {remain,lim,blocked:lim>0&&remain>=lim};
+}
+function onSettings(){ if(captainData) renderCapAll(); }
 function capStats(){
   const now=new Date(), day=new Date(now.getFullYear(),now.getMonth(),now.getDate()), week=new Date(day); week.setDate(week.getDate()-6);
-  const s={today:0,week:0,total:0,nToday:0,nWeek:0,nAll:myRidesCap.length,cash:0,cut:0};
+  const s={today:0,week:0,total:0,nToday:0,nWeek:0,nAll:0,cash:0,cut:0,rSum:0,rN:0};
   myRidesCap.forEach(r=>{
+    if(r.rating){s.rSum+=r.rating; s.rN++;}
+    if(r.status==='cancelled'&&!(r.price>0)) return;
+    s.nAll++;
     const d=toD(r.acceptedAt||r.createdAt), e=r.captainEarn||0;
     s.total+=e; s.cash+=r.price||0; s.cut+=r.managerCut||0;
     if(d>=week){s.week+=e; s.nWeek++;}
@@ -133,7 +409,7 @@ function capStats(){
 function renderCapAll(){
   if(!captainData) return;
   const c=captainData, on=!!c.online, s=capStats();
-  document.getElementById('cap-hello').innerText='👋 أهلا يا كابتن '+c.name;
+  document.getElementById('cap-hello').innerText='👋 أهلا يا كابتن '+c.name+(s.rN?' - ⭐ '+(s.rSum/s.rN).toFixed(1)+' ('+s.rN+')':'');
   document.getElementById('cap-state').innerText=on?'🟢 متصل - بتستقبل الطلبات':'⚪ غير متصل';
   const tg=document.getElementById('cap-toggle');
   tg.innerText=on?'اقفل الاتصال':'ابدأ الشغل 🚀';
@@ -144,16 +420,27 @@ function renderCapAll(){
   let h='';
   if(cur.length){
     h+='<h4>رحلتك الحالية</h4>';
-    cur.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b><br>${r.km} كيلو - <b>${r.price} ج</b> - هتاخد: <b>${r.captainEarn} ج</b><br><small>${esc(r.name)} - <a style="color:#22c55e" href="tel:${esc(r.phone)}">${esc(r.phone)} 📞</a></small>${mapLink(r)}<br><button class="btn green" onclick="finishRide('${r.id}')">خلّصت الرحلة 🏁</button></div>`;});
+    cur.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b><br>${r.km} كيلو - <b>${r.price} ج</b> - هتاخد: <b>${r.captainEarn} ج</b><br><small>${esc(r.name)} - <a style="color:#22c55e" href="tel:${esc(r.phone)}">${esc(r.phone)} 📞</a></small>${mapLink(r)}<br><button class="btn green" onclick="finishRide('${r.id}')">خلّصت الرحلة 🏁</button> <button class="btn red small" onclick="cancelByCaptain('${r.id}')">إلغاء الرحلة</button></div>`;});
   }
-  h+='<h4>طلبات جديدة</h4>';
+  const fees=myRidesCap.filter(r=>r.status==='cancelled'&&r.cancelFee>0&&!r.feePaid);
+  if(fees.length){
+    h+='<h4>رسوم إلغاء مستحقة لك</h4>';
+    fees.forEach(r=>{h+=`<div class="ride">${esc(r.name)} لغى الرحلة (${esc(r.from)} ➜ ${esc(r.to)})<br>رسوم الإلغاء: <b>${r.cancelFee} ج</b> - حصّلها منه كاش<br><button class="btn green small" onclick="markFeePaid('${r.id}')">استلمت الرسوم ✅</button></div>`;});
+  }
+  const dd=debtInfo();
+  if(dd.lim>0&&dd.remain>0){
+    if(dd.blocked) h+='<div class="ride" style="border-color:#ef4444"><b style="color:#f87171">⛔ وقفنا قبول الرحلات</b><br>عليك '+money(dd.remain)+' للمديرة وده عدّى الحد ('+money(dd.lim)+'). سلّم العمولة عشان ترجع تشتغل.</div>';
+    else if(dd.remain>=dd.lim*0.7) h+='<div class="ride" style="border-color:#f59e0b"><b>⚠️ قربت من الحد</b><br>عليك '+money(dd.remain)+' من '+money(dd.lim)+'. سلّم العمولة قبل ما الرحلات تتوقف.</div>';
+  }
+  h+='<h4>طلبات جديدة</h4><button class="btn small ghost" onclick="testAlert()">🔔 جرّب التنبيه</button>';
   if(!on){h+='<p>فعّل الاتصال من الزرار اللي فوق عشان تشوف الطلبات 👆</p>';}
   else{
-    const list=pendingRides.filter(r=>r.type===c.vehicle);
+    const list=dd.blocked?[]:pendingRides.filter(r=>r.type===c.vehicle&&!(r.declinedBy||[]).includes(c.phone));
     list.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b><br><span class="pill">${vName(r.type)}</span> ${r.km} كيلو - <b>${r.price} ج</b><br><small>هتاخد انت: ${r.captainEarn} ج - المديرة: ${r.managerCut} ج</small><br><button class="btn green" onclick="acceptRide('${r.id}')">اقبل الرحلة ✅</button></div>`;});
-    if(!list.length) h+='<p>مفيش طلبات دلوقتي، استنى شوية ⏳</p>';
+    if(!list.length&&!dd.blocked) h+='<p>مفيش طلبات دلوقتي، استنى شوية ⏳</p>';
   }
   document.getElementById('cp-rides').innerHTML=h;
+  try{refreshCapMap();}catch(e){console.error(e);}
 
   // الدخل
   let i=`<div class="stat"><div><b>${money(s.today)}</b><small>النهارده (${s.nToday} رحلة)</small></div><div><b>${money(s.week)}</b><small>آخر 7 أيام (${s.nWeek})</small></div><div><b>${money(s.total)}</b><small>الإجمالي (${s.nAll})</small></div></div><h4>آخر الرحلات</h4>`;
@@ -162,15 +449,17 @@ function renderCapAll(){
   document.getElementById('cp-income').innerHTML=i;
 
   // المحفظة
-  const settled=c.settledCut||0, remain=s.cut-settled;
-  document.getElementById('cp-wallet').innerHTML=`<div class="stat"><div><b>${money(s.cash)}</b><small>اللي حصّلته من العملاء</small></div><div><b>${money(s.total)}</b><small>أرباحك</small></div></div><div class="stat" style="margin-top:8px"><div><b>${money(s.cut)}</b><small>عمولة المديرة</small></div><div><b>${money(settled)}</b><small>اللي سلّمته</small></div><div><b style="color:${remain>0?'#f87171':'#22c55e'}">${money(remain)}</b><small>المتبقي عليك</small></div></div><p><small>الحساب على أساس إن العميل بيدفعلك كاش، وتسلّم للمديرة عمولتها.</small></p>`;
+  const settled=c.settledCut||0, remain=s.cut+(c.penalties||0)-settled;
+  document.getElementById('cp-wallet').innerHTML=`<div class="stat"><div><b>${money(s.cash)}</b><small>اللي حصّلته من العملاء</small></div><div><b>${money(s.total)}</b><small>أرباحك</small></div></div><div class="stat" style="margin-top:8px"><div><b>${money(s.cut)}</b><small>عمولة المديرة</small></div><div><b>${money(settled)}</b><small>اللي سلّمته</small></div><div><b style="color:${remain>0?'#f87171':'#22c55e'}">${money(remain)}</b><small>المتبقي عليك</small></div></div><p><small>${c.penalties?'غرامات الإلغاء: '+money(c.penalties)+' (متضافة على المتبقي). ':''}حد المديونية: ${settings.debtLimit>0?money(settings.debtLimit):'من غير حد'}. الحساب على أساس إن العميل بيدفعلك كاش، وتسلّم للمديرة عمولتها.</small></p>`;
 
   // حسابي
-  document.getElementById('cp-profile').innerHTML=`<div class="ride"><b>${esc(c.name)}</b><br><small>📱 ${esc(c.phone)}</small><br><small>${vName(c.vehicle)}${c.plate?' - رقم: '+esc(c.plate):''}</small><br><small>عدد رحلاتك: ${s.nAll}</small></div><button class="btn red" onclick="logoutCaptain()">تسجيل خروج</button>`;
+  document.getElementById('cp-profile').innerHTML=`<div class="ride"><b>${esc(c.name)}</b><br><small>📱 ${esc(c.phone)}</small><br><small>${vName(c.vehicle)}${c.plate?' - رقم: '+esc(c.plate):''}</small><br><small>عدد رحلاتك: ${s.nAll}</small>${s.rN?'<br><small>تقييمك: ⭐ '+(s.rSum/s.rN).toFixed(1)+' ('+s.rN+' تقييم)</small>':''}${c.cancelCount?'<br><small>مرات الإلغاء: '+c.cancelCount+'</small>':''}</div><button class="btn red" onclick="logoutCaptain()">تسجيل خروج</button>`;
 }
 async function acceptRide(id){
   if(!captainData||captainData.status!=='approved') return alert('لازم تكون كابتن مقبول');
   if(!captainData.online) return alert('فعّل الاتصال الأول');
+  const dd=debtInfo();
+  if(dd.blocked) return alert('⛔ عليك '+money(dd.remain)+' للمديرة وده عدّى الحد ('+money(dd.lim)+'). سلّم العمولة الأول عشان تقدر تقبل رحلات.');
   const ref=db.collection('rides').doc(id);
   try{
     await db.runTransaction(async t=>{
@@ -182,9 +471,39 @@ async function acceptRide(id){
   }catch(e){alert('الرحلة دي اتاخدت من كابتن تاني أو اتمسحت');}
 }
 async function finishRide(id){
-  if(confirm('الرحلة خلصت؟')) await db.collection('rides').doc(id).update({status:'done',doneAt:new Date()});
+  if(!confirm('الرحلة خلصت؟')) return;
+  const ref=db.collection('rides').doc(id);
+  try{
+    await db.runTransaction(async t=>{
+      const s=await t.get(ref);
+      if(!s.exists||s.data().status!=='accepted') throw new Error('late');
+      t.update(ref,{status:'done',doneAt:new Date()});
+    });
+  }catch(e){alert('الرحلة اتغيّرت (ممكن العميل لغاها)');}
 }
-const savedCap=localStorage.getItem('fastk_cap_phone'); if(savedCap){document.getElementById('cap-phone-login').value=savedCap; captainLogin();}
+const capFeeFor=d=>{
+  const m=(Date.now()-toD(d.acceptedAt).getTime())/60000;
+  return m>(Number(settings.freeCancelMin)||0)?(Number(settings.captainCancelFee)||0):0;
+};
+async function cancelByCaptain(id){
+  const r=myRidesCap.find(x=>x.id===id&&x.status==='accepted'); if(!r) return;
+  const fee=capFeeFor(r);
+  const msg=fee>0?'لو لغيت الرحلة دلوقتي هتتخصم عليك غرامة '+fee+' ج وتتضاف على مديونيتك للمديرة. تلغي؟':'الإلغاء ده من غير غرامة (لسه في الوقت المسموح). تلغي؟';
+  if(!confirm(msg)) return;
+  const ref=db.collection('rides').doc(id), dref=db.collection('drivers').doc(captainData.id), FV=firebase.firestore.FieldValue;
+  try{
+    await db.runTransaction(async t=>{
+      const s=await t.get(ref);
+      if(!s.exists) throw new Error('late');
+      const d=s.data();
+      if(d.status!=='accepted'||d.captainPhone!==captainData.phone) throw new Error('late');
+      const f=capFeeFor(d);
+      t.update(ref,{status:'pending',captainPhone:FV.delete(),captainName:FV.delete(),acceptedAt:FV.delete(),declinedBy:FV.arrayUnion(captainData.phone),reassigned:FV.increment(1)});
+      t.update(dref,Object.assign({cancelCount:FV.increment(1)},f>0?{penalties:FV.increment(f)}:{}));
+    });
+    alert('تم إلغاء الرحلة وهترجع لباقي الكباتن');
+  }catch(e){alert(e.message==='late'?'حالة الرحلة اتغيّرت':'حصل خطأ، جرّب تاني');}
+}
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 </script>
 </body>
