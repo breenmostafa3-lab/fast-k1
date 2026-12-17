@@ -38,3 +38,11 @@ label{display:block;margin-top:10px;color:#c5ccc6;font-size:14px}
 .map-tools .btn{margin-top:0;font-size:15px;min-height:46px}
 .btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--line)}
 #map-hint{margin:6px 0 2px;color:var(--muted);font-size:14px}
+
+.bar{height:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:6px 0}
+.bar>div{height:100%;width:0;background:var(--green);transition:width .2s}
+.docrow{border-bottom:1px solid var(--line);padding:12px 0}
+.docrow small{display:block}
+.chk{width:22px!important;min-height:22px!important;margin:0 0 0 8px!important;vertical-align:middle}
+.pledge{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;line-height:1.9}
+#cap-map{height:270px;border-radius:14px;margin:8px 0;border:1px solid var(--line);z-index:0}
