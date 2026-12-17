@@ -114,15 +114,22 @@
 const mapLink=r=>(r.fromLat!=null&&r.toLat!=null)?`<br><a style="color:#22c55e" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${r.fromLat},${r.fromLng}&destination=${r.toLat},${r.toLng}&travelmode=driving">🗺️ افتح المسار في الخريطة</a>`:'';
 let myRidesCap=[], pendingRides=[], unsubs=[], capTab='rides';
 // ===== تنبيه الطلبات الجديدة (صوت + هزّة + شريط) =====
-let audioCtx=null, firstPending=true;
+let audioCtx=null, announced=new Set();
 function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume();}catch(e){}}
 document.addEventListener('click',unlockAudio); document.addEventListener('touchstart',unlockAudio);
 function beep(t,f,dur){const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.6,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur+0.02);}
 function showToast(html){let el=document.getElementById('toast'); if(!el){el=document.createElement('div'); el.id='toast'; el.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:50;background:#22c55e;color:#04130a;font-weight:800;padding:14px;border-radius:14px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)'; document.body.appendChild(el);} el.innerHTML=html; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>{el.style.display='none';},6000);}
-function alertNewRide(r){
+function alertNewRide(r,extra){
   try{if(navigator.vibrate) navigator.vibrate([400,150,400,150,400]);}catch(e){}
   try{unlockAudio(); if(audioCtx){const t=audioCtx.currentTime; beep(t,880,.25); beep(t+.35,1100,.25); beep(t+.7,880,.25); beep(t+1.05,1100,.4);}}catch(e){}
-  showToast('🔔 طلب جديد: '+esc(r.from)+' ➜ '+esc(r.to)+' - '+r.price+' ج');
+  showToast('🔔 طلب جديد: '+esc(r.from)+' ➜ '+esc(r.to)+' - '+r.price+' ج'+(extra>0?' (+'+extra+' طلب تاني)':''));
+}
+function checkAnnounce(){
+  if(!captainData||!captainData.online||debtInfo().blocked) return;
+  const fresh=pendingRides.filter(r=>r.type===captainData.vehicle&&!(r.declinedBy||[]).includes(captainData.phone)&&!announced.has(r.id));
+  if(!fresh.length) return;
+  fresh.forEach(r=>announced.add(r.id));
+  alertNewRide(fresh[0],fresh.length-1);
 }
 function testAlert(){alertNewRide({from:'مكان تجريبي',to:'وجهة تجريبية',price:50});}
 function compressImage(file,maxW,q,maxLen){
@@ -286,11 +293,11 @@ firebase.auth().onAuthStateChanged(u=>{
 });
 function stopListeners(){unsubs.forEach(f=>f()); unsubs=[];}
 function startCaptain(id,phone){
-  stopListeners(); firstPending=true;
+  stopListeners(); announced=new Set();
   const byTime=(a,b)=>toD(b.acceptedAt||b.createdAt)-toD(a.acceptedAt||a.createdAt);
   unsubs.push(db.collection('drivers').doc(id).onSnapshot(doc=>{
     if(!doc.exists||doc.data().status!=='approved'){logoutCaptain(true); document.getElementById('cap-msg').innerText='⛔ حسابك مش مفعّل دلوقتي، كلمي المديرة'; return;}
-    captainData={id:doc.id,...doc.data()}; renderCapAll();
+    captainData={id:doc.id,...doc.data()}; renderCapAll(); checkAnnounce();
   }));
   unsubs.push(db.collection('rides').where('captainPhone','==',phone).onSnapshot(snap=>{
     snap.docChanges().forEach(ch=>{
@@ -299,11 +306,7 @@ function startCaptain(id,phone){
     myRidesCap=snap.docs.map(d=>({id:d.id,...d.data()})).sort(byTime); renderCapAll();
   }));
   unsubs.push(db.collection('rides').where('status','==','pending').onSnapshot(snap=>{
-    if(!firstPending&&captainData&&captainData.online){
-      snap.docChanges().forEach(ch=>{if(ch.type==='added'){const r={id:ch.doc.id,...ch.doc.data()}; if(r.type===captainData.vehicle&&!(r.declinedBy||[]).includes(captainData.phone)) alertNewRide(r);}});
-    }
-    firstPending=false;
-    pendingRides=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toD(b.createdAt)-toD(a.createdAt)); renderCapAll();
+    pendingRides=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>toD(b.createdAt)-toD(a.createdAt)); renderCapAll(); checkAnnounce();
   }));
   document.getElementById('cap-login').style.display='none';
   document.getElementById('cap-dash').style.display='block';
@@ -435,6 +438,8 @@ function renderCapAll(){
   h+='<h4>طلبات جديدة</h4><button class="btn small ghost" onclick="testAlert()">🔔 جرّب التنبيه</button>';
   if(!on){h+='<p>فعّل الاتصال من الزرار اللي فوق عشان تشوف الطلبات 👆</p>';}
   else{
+    const pAll=pendingRides.filter(r=>!(r.declinedBy||[]).includes(c.phone)), pOther=pAll.filter(r=>r.type!==c.vehicle).length;
+    h+='<p><small>نوع مركبتك: '+vName(c.vehicle)+(pOther>0?' - فيه '+pOther+' طلب بنوع تاني مش ظاهر ليك':'')+'</small></p>';
     const list=dd.blocked?[]:pendingRides.filter(r=>r.type===c.vehicle&&!(r.declinedBy||[]).includes(c.phone));
     list.forEach(r=>{h+=`<div class="ride"><b>${esc(r.from)} ➜ ${esc(r.to)}</b><br><span class="pill">${vName(r.type)}</span> ${r.km} كيلو - <b>${r.price} ج</b><br><small>هتاخد انت: ${r.captainEarn} ج - المديرة: ${r.managerCut} ج</small><br><button class="btn green" onclick="acceptRide('${r.id}')">اقبل الرحلة ✅</button></div>`;});
     if(!list.length&&!dd.blocked) h+='<p>مفيش طلبات دلوقتي، استنى شوية ⏳</p>';
